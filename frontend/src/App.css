@@ -1,0 +1,50 @@
+.chat-scroll {
+  scrollbar-color: #3a3744 transparent;
+  scrollbar-width: thin;
+}
+
+.chat-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.chat-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: #3a3744;
+}
+
+.message-enter {
+  animation: message-enter 240ms ease-out both;
+}
+
+.portrait-fallback {
+  background-color: #1b1d21;
+  background-image: linear-gradient(
+    135deg,
+    transparent 49.8%,
+    rgb(167 139 250 / 8%) 50%,
+    transparent 50.2%
+  );
+}
+
+@keyframes message-enter {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

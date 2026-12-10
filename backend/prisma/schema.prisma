@@ -1,0 +1,229 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum MessageRole {
+  USER
+  CHARACTER
+  SYSTEM
+}
+
+enum MessageOperationStatus {
+  PENDING
+  PROCESSING
+  FAILED
+  COMPLETED
+}
+
+enum ImageGenerationOperationStatus {
+  PENDING
+  PROCESSING
+  GENERATED
+  FAILED
+  COMPLETED
+}
+
+enum MemoryCategory {
+  PERSONAL
+  PREFERENCE
+  EVENT
+  RELATIONSHIP
+  OTHER
+}
+
+enum MoodType {
+  HAPPY
+  EXCITED
+  CALM
+  SAD
+  ANGRY
+  TIRED
+  ANXIOUS
+}
+
+model User {
+  id            String          @id @default(uuid()) @db.Uuid
+  email         String          @unique
+  createdAt     DateTime        @default(now())
+  conversations Conversation[]
+  memories      Memory[]
+  preferences   UserPreference?
+}
+
+model Character {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  age         Int
+  gender      String
+  city        String
+  country     String
+  biography   String
+  personality String
+  interests   String[]
+  habits      String[]
+
+  currentMood MoodType @default(EXCITED)
+  energy      Int      @default(80)
+
+  conversations Conversation[]
+  memories      Memory[]
+  moodHistory   MoodLog[]
+  friends       Friend[]
+  lifeEvents    LifeEvent[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Conversation {
+  id          String @id @default(uuid()) @db.Uuid
+  userId      String @db.Uuid
+  characterId String @db.Uuid
+
+  user                      User                       @relation(fields: [userId], references: [id])
+  character                 Character                  @relation(fields: [characterId], references: [id])
+  messages                  Message[]
+  operations                MessageOperation[]
+  imageGenerationOperations ImageGenerationOperation[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Message {
+  id             String      @id @default(uuid()) @db.Uuid
+  conversationId String      @db.Uuid
+  role           MessageRole
+  content        String
+  operationId    String?     @db.Uuid
+  imageUrl       String?
+  imageMimeType  String?
+
+  conversation             Conversation              @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  operation                MessageOperation?         @relation(fields: [operationId], references: [id], onDelete: Restrict)
+  imageGenerationOperation ImageGenerationOperation?
+
+  createdAt DateTime @default(now())
+
+  @@unique([operationId, role])
+  @@index([conversationId, createdAt])
+}
+
+model MessageOperation {
+  id               String                 @id @default(uuid()) @db.Uuid
+  idempotencyKey   String                 @unique @db.Char(64)
+  conversationId   String                 @db.Uuid
+  requestHash      String                 @db.Char(64)
+  status           MessageOperationStatus @default(PENDING)
+  effectsAppliedAt DateTime?
+  leaseExpiresAt   DateTime?
+  leaseVersion     Int                    @default(0)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id])
+  messages     Message[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([conversationId, createdAt])
+}
+
+model ImageGenerationOperation {
+  id             String                         @id @default(uuid()) @db.Uuid
+  idempotencyKey String                         @unique @db.Char(64)
+  requestHash    String                         @db.Char(64)
+  conversationId String                         @db.Uuid
+  messageId      String                         @unique @db.Uuid
+  status         ImageGenerationOperationStatus @default(PENDING)
+  imageUrl       String?
+  imageMimeType  String?
+  leaseExpiresAt DateTime?
+  leaseVersion   Int                            @default(0)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  message      Message      @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([conversationId, createdAt])
+}
+
+model Memory {
+  id          String         @id @default(uuid()) @db.Uuid
+  userId      String         @db.Uuid
+  characterId String         @db.Uuid
+  content     String
+  category    MemoryCategory @default(OTHER)
+  importance  Int            @default(1)
+
+  user      User      @relation(fields: [userId], references: [id])
+  character Character @relation(fields: [characterId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, characterId])
+}
+
+model MoodLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  characterId String   @db.Uuid
+  mood        MoodType
+  energy      Int
+  reason      String
+
+  character Character @relation(fields: [characterId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([characterId, createdAt])
+}
+
+model Friend {
+  id           String @id @default(uuid()) @db.Uuid
+  characterId  String @db.Uuid
+  name         String
+  age          Int
+  personality  String
+  relationship String
+  biography    String
+
+  character Character @relation(fields: [characterId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([characterId])
+}
+
+model LifeEvent {
+  id           String    @id @default(uuid()) @db.Uuid
+  characterId  String    @db.Uuid
+  title        String
+  description  String
+  moodEffect   MoodType?
+  energyEffect Int       @default(0)
+  eventDate    DateTime  @default(now())
+
+  character Character @relation(fields: [characterId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([characterId, eventDate])
+}
+
+model UserPreference {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @unique @db.Uuid
+  initiativeLevel Int      @default(5)
+  humorLevel      Int      @default(5)
+  preferredTopics String[]
+
+  user User @relation(fields: [userId], references: [id])
+
+  updatedAt DateTime @updatedAt
+}
